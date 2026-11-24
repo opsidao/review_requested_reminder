@@ -22,6 +22,10 @@ func AugmentPath() {
 		"/usr/local/bin",
 		"/home/linuxbrew/.linuxbrew/bin",
 		"/snap/bin",
+		filepath.Join(home, ".nix-profile", "bin"),
+		"/etc/profiles/per-user/" + os.Getenv("USER") + "/bin",
+		"/run/current-system/sw/bin",
+		"/nix/var/nix/profiles/default/bin",
 		filepath.Join(home, ".local", "bin"),
 		filepath.Join(home, "bin"),
 	}

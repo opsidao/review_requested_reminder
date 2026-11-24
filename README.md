@@ -40,6 +40,20 @@ started immediately, logs in `~/Library/Logs/review_requested_reminder.log`) on
 macOS, or an XDG autostart entry (`~/.config/autostart/review_requested_reminder.desktop`)
 on Linux. `make uninstall` reverts it.
 
+### Nix
+
+```sh
+nix run github:opsidao/review_requested_reminder            # try it
+nix profile install github:opsidao/review_requested_reminder
+review_requested_reminder install                           # optional: start at login
+```
+
+The flake provides `packages.default`, `apps.default`, `overlays.default`
+(adds `pkgs.review_requested_reminder`) and a `devShells.default` with Go,
+gopls, goreleaser and gh. The package bundles `gh` (plus `xdg-utils` on Linux
+and `terminal-notifier` on macOS) as fallbacks on `PATH`. `install` registers
+the stable profile path (e.g. `~/.nix-profile/bin`), never a `/nix/store` path.
+
 Prebuilt binaries are published on tagged releases (`v*`) by goreleaser.
 
 ## Usage
@@ -59,7 +73,7 @@ change settings from the tray.
 
 ```yaml
 check_interval: 15m          # min 1m; tray presets: 5m 15m 30m 1h 2h
-remind_interval: 1h          # or "never"; tray presets: 30m 1h 2h 4h never
+remind_interval: 1h          e or "never"; tray presets: 30m 1h 2h 4h never
 include_team_requests: false # true = also PRs requested from your teams
 skip_drafts: true
 exclude_authors:
@@ -76,4 +90,8 @@ persisted: restarting the app resumes checks.
 make test vet build
 make linux            # cross-compile Linux binaries (pure Go)
 make darwin           # macOS binaries (cgo; must run on a Mac)
+nix develop           # dev shell with the toolchain
 ```
+
+When Go dependencies change, update `vendorHash` in `nix/package.nix`: set it
+to `lib.fakeHash`, run `nix build` and copy the `got:` hash.
