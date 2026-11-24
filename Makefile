@@ -3,7 +3,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 DIST    := dist
 
-.PHONY: build test vet linux darwin install uninstall clean
+.PHONY: build test vet linux darwin install uninstall app install-app uninstall-app clean
 
 build: ## Build for the current platform
 	go build -ldflags "$(LDFLAGS)" -o bin/$(BINARY) .
@@ -34,6 +34,23 @@ install: build ## Copy to $(PREFIX)/bin and register to start at login
 uninstall:
 	-$(PREFIX)/bin/$(BINARY) uninstall
 	rm -f $(PREFIX)/bin/$(BINARY)
+
+# macOS .app bundle (menu bar only, no Dock icon), launchable from Spotlight.
+APP_NAME := Review Requested Reminder
+APP      := bin/app.noindex/$(APP_NAME).app
+APPS_DIR ?= /Applications
+
+app: build ## Build the macOS .app bundle into bin/
+	go run ./cmd/appbundle -binary bin/$(BINARY) -version "$(VERSION)" -out "$(APP)"
+	codesign --force --sign - "$(APP)"
+
+install-app: app ## Copy the .app to $(APPS_DIR) (default /Applications)
+	rm -rf "$(APPS_DIR)/$(APP_NAME).app"
+	ditto "$(APP)" "$(APPS_DIR)/$(APP_NAME).app"
+	@echo "Installed $(APPS_DIR)/$(APP_NAME).app — launch it from Spotlight."
+
+uninstall-app:
+	rm -rf "$(APPS_DIR)/$(APP_NAME).app"
 
 clean:
 	rm -rf bin $(DIST)

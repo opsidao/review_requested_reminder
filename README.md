@@ -40,6 +40,20 @@ started immediately, logs in `~/Library/Logs/review_requested_reminder.log`) on
 macOS, or an XDG autostart entry (`~/.config/autostart/review_requested_reminder.desktop`)
 on Linux. `make uninstall` reverts it.
 
+### macOS app (Spotlight)
+
+```sh
+make install-app      # builds "Review Requested Reminder.app" into /Applications
+```
+
+Launch it from Spotlight or Finder. It lives only in the menu bar (no Dock
+icon), and launching it again while running does nothing. To also start it at
+login, run `"/Applications/Review Requested Reminder.app/Contents/MacOS/review_requested_reminder" install`.
+`make app` builds the bundle into `bin/app.noindex/` (kept out of Spotlight),
+`APPS_DIR=~/Applications make install-app` installs it per-user, and
+`make uninstall-app` removes it. The bundle is ad-hoc signed, which is enough
+for locally built apps.
+
 ### Nix
 
 ```sh

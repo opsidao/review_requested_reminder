@@ -81,40 +81,101 @@ func badge(p point, v Variant) bool {
 	return true
 }
 
-func render(v Variant, template bool) []byte {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			var glyphHits, badgeHits int
+// trayShader returns the colour of the tray icon at p (in 64x64 design space).
+func trayShader(v Variant, template bool) func(point) (color.NRGBA, bool) {
+	badgeColor := pendingColor
+	if v == Warning {
+		badgeColor = warningColor
+	}
+	return func(p point) (color.NRGBA, bool) {
+		c, ok := color.NRGBA{}, false
+		switch {
+		case v != Idle && badge(p, v):
+			c, ok = badgeColor, true
+		case v != Idle && dist(p, badgeCenter) <= badgeR+2.5:
+			// Clearance ring keeps the badge visually separate.
+		case glyph(p):
+			c, ok = glyphColor, true
+		}
+		if ok && template {
+			c = black
+		}
+		return c, ok
+	}
+}
+
+var (
+	appBackground = color.NRGBA{0x24, 0x29, 0x2f, 0xff}
+	appGlyph      = color.NRGBA{0xf6, 0xf8, 0xfa, 0xff}
+)
+
+// App renders the application icon (for the macOS .app bundle) at size px:
+// the PR glyph with a pending badge on a dark rounded square, inset like
+// Apple's icon template.
+func App(size int) []byte {
+	const (
+		margin = 6.25 // 100/1024 of the canvas, per Apple's grid
+		radius = 11.5
+		scale  = 0.58 // glyph size relative to the tray glyph
+	)
+	glyphCenter := point{32, 32}
+	return rasterize(size, func(p point) (color.NRGBA, bool) {
+		if !inRoundedRect(p, margin, 64-margin, radius) {
+			return color.NRGBA{}, false
+		}
+		q := point{glyphCenter.x + (p.x-32)/scale, glyphCenter.y + (p.y-32)/scale}
+		switch {
+		case badge(q, Pending):
+			return pendingColor, true
+		case dist(q, badgeCenter) <= badgeR+2.5:
+		case glyph(q):
+			return appGlyph, true
+		}
+		return appBackground, true
+	})
+}
+
+func inRoundedRect(p point, lo, hi, r float64) bool {
+	if p.x < lo || p.x > hi || p.y < lo || p.y > hi {
+		return false
+	}
+	cx := math.Max(lo+r, math.Min(hi-r, p.x))
+	cy := math.Max(lo+r, math.Min(hi-r, p.y))
+	return dist(p, point{cx, cy}) <= r
+}
+
+func render(v Variant, template bool) []byte { return rasterize(size, trayShader(v, template)) }
+
+// rasterize renders a shader defined over 64x64 design space into a
+// px-by-px anti-aliased PNG.
+func rasterize(px int, shade func(point) (color.NRGBA, bool)) []byte {
+	img := image.NewNRGBA(image.Rect(0, 0, px, px))
+	k := float64(size) / float64(px)
+	for y := 0; y < px; y++ {
+		for x := 0; x < px; x++ {
+			// Accumulate premultiplied colour so edges blend correctly.
+			var r, g, b, a float64
 			for sy := 0; sy < samples; sy++ {
 				for sx := 0; sx < samples; sx++ {
-					p := point{float64(x) + (float64(sx)+0.5)/samples, float64(y) + (float64(sy)+0.5)/samples}
-					switch {
-					case v != Idle && badge(p, v):
-						badgeHits++
-					case v != Idle && dist(p, badgeCenter) <= badgeR+2.5:
-						// Clearance ring keeps the badge visually separate.
-					case glyph(p):
-						glyphHits++
+					p := point{(float64(x) + (float64(sx)+0.5)/samples) * k, (float64(y) + (float64(sy)+0.5)/samples) * k}
+					if c, ok := shade(p); ok {
+						ca := float64(c.A) / 255
+						r += float64(c.R) * ca
+						g += float64(c.G) * ca
+						b += float64(c.B) * ca
+						a += ca
 					}
 				}
 			}
-			total := float64(samples * samples)
-			if glyphHits+badgeHits == 0 {
+			if a == 0 {
 				continue
 			}
-			c := glyphColor
-			if badgeHits > glyphHits {
-				c = pendingColor
-				if v == Warning {
-					c = warningColor
-				}
-			}
-			if template {
-				c = black
-			}
-			c.A = uint8(math.Round(255 * float64(glyphHits+badgeHits) / total))
-			img.SetNRGBA(x, y, c)
+			img.SetNRGBA(x, y, color.NRGBA{
+				R: uint8(math.Round(r / a)),
+				G: uint8(math.Round(g / a)),
+				B: uint8(math.Round(b / a)),
+				A: uint8(math.Round(255 * a / (samples * samples))),
+			})
 		}
 	}
 	var buf bytes.Buffer
