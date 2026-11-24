@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os/exec"
 	"strings"
 )
@@ -122,4 +123,39 @@ func firstLine(s string) string {
 		return s[:i]
 	}
 	return s
+}
+
+// SearchQuery returns the GitHub search query equivalent to Fetch followed by
+// Filter, for use on github.com.
+func SearchQuery(q Query, excludeAuthors []string) string {
+	terms := []string{"is:pr", "is:open", "archived:false"}
+	if q.IncludeTeams {
+		terms = append(terms, "review-requested:@me")
+	} else {
+		terms = append(terms, "user-review-requested:@me")
+	}
+	if q.SkipDrafts {
+		terms = append(terms, "draft:false")
+	}
+	for _, o := range q.Orgs {
+		terms = append(terms, "user:"+o)
+	}
+	for _, a := range excludeAuthors {
+		a = strings.TrimSpace(a)
+		if a == "" {
+			continue
+		}
+		// Bot accounts are matched as "app/<name>" in GitHub search.
+		if name, ok := strings.CutSuffix(a, "[bot]"); ok {
+			a = "app/" + name
+		}
+		terms = append(terms, "-author:"+a)
+	}
+	return strings.Join(terms, " ")
+}
+
+// SearchURL links to the pull request search page showing the same PRs the
+// app considers pending.
+func SearchURL(q Query, excludeAuthors []string) string {
+	return "https://github.com/pulls?q=" + url.QueryEscape(SearchQuery(q, excludeAuthors))
 }

@@ -111,11 +111,7 @@ func check() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	prs, err := ghprs.Fetch(ctx, ghprs.ExecGH, ghprs.Query{
-		IncludeTeams: cfg.IncludeTeamRequests,
-		SkipDrafts:   cfg.SkipDrafts,
-		Orgs:         cfg.Orgs,
-	})
+	prs, err := ghprs.Fetch(ctx, ghprs.ExecGH, cfg.Query())
 	if err != nil {
 		return err
 	}

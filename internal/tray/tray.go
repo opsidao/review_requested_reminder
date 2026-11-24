@@ -30,7 +30,6 @@ const (
 	// a fixed pool of items is shown/hidden.
 	menuSlots    = 25
 	fetchTimeout = 90 * time.Second
-	allPRsURL    = "https://github.com/pulls/review-requested"
 	notifTitle   = "Review requested"
 )
 
@@ -92,7 +91,7 @@ func (a *App) onReady() {
 	a.mMore.Disable()
 	a.mMore.Hide()
 	a.mPending.AddSeparator()
-	a.mAll = a.mPending.AddSubMenuItem("Open all on GitHub", allPRsURL)
+	a.mAll = a.mPending.AddSubMenuItem("Open all on GitHub", "Pending reviews on github.com, using your filters")
 	systray.AddSeparator()
 
 	a.mCheckNow = systray.AddMenuItem("Check now", "")
@@ -145,7 +144,10 @@ func (a *App) handleMenu() {
 			}
 			a.render()
 		case <-a.mAll.ClickedCh:
-			a.open(allPRsURL)
+			a.mu.Lock()
+			cfg := a.cfg
+			a.mu.Unlock()
+			a.open(cfg.SearchURL())
 		case <-a.mOpenConfig.ClickedCh:
 			if err := platform.OpenText(a.cfgPath); err != nil {
 				log.Printf("open config: %v", err)
@@ -286,11 +288,7 @@ func (a *App) check() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
 	defer cancel()
-	prs, err := ghprs.Fetch(ctx, a.run, ghprs.Query{
-		IncludeTeams: cfg.IncludeTeamRequests,
-		SkipDrafts:   cfg.SkipDrafts,
-		Orgs:         cfg.Orgs,
-	})
+	prs, err := ghprs.Fetch(ctx, a.run, cfg.Query())
 	if err != nil {
 		a.fail(err)
 		return
@@ -308,12 +306,12 @@ func (a *App) check() {
 		log.Printf("saving state: %v", err)
 	}
 
-	a.deliver(plan)
+	a.deliver(plan, cfg.SearchURL())
 	a.renderPending(pending)
 	a.render()
 }
 
-func (a *App) deliver(plan reminder.Plan) {
+func (a *App) deliver(plan reminder.Plan, allURL string) {
 	for _, pr := range plan.Individual {
 		a.send(notify.Notification{
 			Title: fmt.Sprintf("%s #%d", pr.Repo, pr.Number),
@@ -325,7 +323,7 @@ func (a *App) deliver(plan reminder.Plan) {
 		a.send(notify.Notification{
 			Title: notifTitle,
 			Body:  fmt.Sprintf("…and %d more PRs awaiting your review — see the tray menu", plan.Summarized),
-			URL:   allPRsURL,
+			URL:   allURL,
 		})
 	}
 }

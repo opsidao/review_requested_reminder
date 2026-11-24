@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/opsidao/review_requested_reminder/internal/ghprs"
 )
 
 const AppName = "review_requested_reminder"
@@ -90,6 +92,13 @@ func Default() Config {
 		Orgs:           []string{},
 	}
 }
+
+func (c Config) Query() ghprs.Query {
+	return ghprs.Query{IncludeTeams: c.IncludeTeamRequests, SkipDrafts: c.SkipDrafts, Orgs: c.Orgs}
+}
+
+// SearchURL links to github.com showing the same PRs the app considers pending.
+func (c Config) SearchURL() string { return ghprs.SearchURL(c.Query(), c.ExcludeAuthors) }
 
 func (c Config) Validate() error {
 	if time.Duration(c.CheckInterval) < MinCheckInterval {

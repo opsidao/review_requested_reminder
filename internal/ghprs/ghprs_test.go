@@ -54,6 +54,21 @@ func TestArgsTeamsAndOrgs(t *testing.T) {
 	}
 }
 
+func TestSearchURL(t *testing.T) {
+	got := SearchQuery(Query{SkipDrafts: true, Orgs: []string{"primait"}}, []string{"dependabot[bot]", " ", "someone"})
+	want := "is:pr is:open archived:false user-review-requested:@me draft:false user:primait -author:app/dependabot -author:someone"
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+	if got := SearchQuery(Query{IncludeTeams: true}, nil); got != "is:pr is:open archived:false review-requested:@me" {
+		t.Fatalf("teams query: %q", got)
+	}
+	u := SearchURL(Query{}, []string{"dependabot[bot]"})
+	if u != "https://github.com/pulls?q=is%3Apr+is%3Aopen+archived%3Afalse+user-review-requested%3A%40me+-author%3Aapp%2Fdependabot" {
+		t.Fatalf("url: %s", u)
+	}
+}
+
 func TestFetchError(t *testing.T) {
 	run := func(context.Context, ...string) ([]byte, error) { return nil, errors.New("boom") }
 	if _, err := Fetch(context.Background(), run, Query{}); err == nil {
