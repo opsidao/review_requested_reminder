@@ -1,3 +1,5 @@
+**DISCLAIMER**: This is 100% vibecoded, if you're not ok with that this is not for you
+
 # review_requested_reminder
 
 A small menu bar / system tray app for macOS and Linux that periodically asks
