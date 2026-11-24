@@ -1,0 +1,28 @@
+version: 2
+
+project_name: review_requested_reminder
+
+builds:
+  # The macOS tray uses cgo (AppKit); the release job runs on macOS for this.
+  - id: darwin
+    goos: [darwin]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+  # The Linux tray talks D-Bus in pure Go, so it cross-compiles without cgo.
+  - id: linux
+    goos: [linux]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=0]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [README.md]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
