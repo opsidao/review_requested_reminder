@@ -72,7 +72,7 @@ with defaults on first run, re-read on every check, and rewritten when you
 change settings from the tray.
 
 ```yaml
-check_interval: 15m          # min 1m; tray presets: 5m 15m 30m 1h 2h
+check_interval: 15m          # min 1m; tray presets: 1m 5m 15m 30m 1h 2h
 remind_interval: 1h          e or "never"; tray presets: 30m 1h 2h 4h never
 include_team_requests: false # true = also PRs requested from your teams
 skip_drafts: true
