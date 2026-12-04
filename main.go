@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -86,6 +87,15 @@ func run() error {
 		return err
 	}
 	defer lock.Close()
+
+	if f, err := platform.OpenLog(config.LogPath(dir)); err != nil {
+		log.Printf("log file: %v", err)
+	} else {
+		defer f.Close()
+		log.SetOutput(io.MultiWriter(os.Stderr, f))
+	}
+	log.Printf("starting %s", version)
+	defer log.Print("exiting")
 
 	cfg, err := config.Load(config.Path(dir))
 	if err != nil {

@@ -13,7 +13,7 @@ notifications.
   re-requested) notifies immediately.
 - More than 5 due PRs at once → 5 notifications plus one "…and N more" summary.
 - Tray menu: pending PRs (click to open), *Check now*, *Pause*, *Check every*,
-  *Remind again after*, *Open config*, *Quit*. The pending count is shown next
+  *Remind again after*, *Open config*, *Open log*, *Quit*. The pending count is shown next
   to the icon on macOS and in the tooltip on Linux.
 - Failures (gh missing / logged out / offline) turn the icon into a warning,
   show the error in the menu and send a single notification until recovery.

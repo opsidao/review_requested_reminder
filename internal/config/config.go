@@ -123,6 +123,9 @@ func Dir() (string, error) {
 
 func Path(dir string) string { return filepath.Join(dir, "config.yaml") }
 
+// LogPath is the application log file inside dir.
+func LogPath(dir string) string { return filepath.Join(dir, "app.log") }
+
 // Load reads the config at path. A missing file yields (and writes) the
 // defaults. Missing keys keep their default values.
 func Load(path string) (Config, error) {

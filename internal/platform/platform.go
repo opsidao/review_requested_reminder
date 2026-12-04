@@ -70,6 +70,20 @@ func OpenText(path string) error {
 	return Open(path)
 }
 
+const maxLogSize = 1 << 20
+
+// OpenLog opens path for appending, rotating it to path+".1" when it exceeds
+// 1 MiB. The caller owns the returned file.
+func OpenLog(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	if fi, err := os.Stat(path); err == nil && fi.Size() > maxLogSize {
+		_ = os.Rename(path, path+".1")
+	}
+	return os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+}
+
 var ErrAlreadyRunning = errors.New("another instance is already running")
 
 // Lock takes an exclusive, non-blocking lock so only one instance runs. The

@@ -35,6 +35,7 @@ const (
 
 type App struct {
 	cfgPath   string
+	logPath   string
 	statePath string
 	notifier  notify.Notifier
 	run       ghprs.Runner
@@ -53,15 +54,16 @@ type App struct {
 	checkNow   chan struct{}
 	reschedule chan struct{}
 
-	mStatus, mPending, mAll, mMore, mPause *systray.MenuItem
-	mSlots                                 [menuSlots]*systray.MenuItem
-	mCheck, mRemind                        []*systray.MenuItem
-	mCheckNow, mOpenConfig, mQuit          *systray.MenuItem
+	mStatus, mPending, mAll, mMore, mPause  *systray.MenuItem
+	mSlots                                  [menuSlots]*systray.MenuItem
+	mCheck, mRemind                         []*systray.MenuItem
+	mCheckNow, mOpenConfig, mOpenLog, mQuit *systray.MenuItem
 }
 
 func New(cfgDir string, cfg config.Config, st *reminder.State, notifier notify.Notifier) *App {
 	return &App{
 		cfgPath:    config.Path(cfgDir),
+		logPath:    config.LogPath(cfgDir),
 		statePath:  reminder.StatePath(cfgDir),
 		notifier:   notifier,
 		run:        ghprs.ExecGH,
@@ -110,6 +112,7 @@ func (a *App) onReady() {
 		go a.onPreset(item, d, a.setRemindInterval)
 	}
 	a.mOpenConfig = systray.AddMenuItem("Open config", a.cfgPath)
+	a.mOpenLog = systray.AddMenuItem("Open log", a.logPath)
 	systray.AddSeparator()
 	a.mQuit = systray.AddMenuItem("Quit", "")
 
@@ -136,6 +139,7 @@ func (a *App) handleMenu() {
 			a.paused = !a.paused
 			paused := a.paused
 			a.mu.Unlock()
+			log.Printf("paused=%t", paused)
 			if paused {
 				a.mPause.Check()
 			} else {
@@ -152,7 +156,12 @@ func (a *App) handleMenu() {
 			if err := platform.OpenText(a.cfgPath); err != nil {
 				log.Printf("open config: %v", err)
 			}
+		case <-a.mOpenLog.ClickedCh:
+			if err := platform.OpenText(a.logPath); err != nil {
+				log.Printf("open log: %v", err)
+			}
 		case <-a.mQuit.ClickedCh:
+			log.Print("quit requested")
 			systray.Quit()
 			return
 		}
@@ -199,6 +208,7 @@ func (a *App) updateConfig(mutate func(*config.Config)) {
 	mutate(&a.cfg)
 	cfg := a.cfg
 	a.mu.Unlock()
+	log.Printf("config updated: check every %s, remind after %s", cfg.CheckInterval, cfg.RemindInterval)
 	if err := config.Save(a.cfgPath, cfg); err != nil {
 		log.Printf("saving config: %v", err)
 	}
@@ -294,6 +304,7 @@ func (a *App) check() {
 		return
 	}
 	pending := ghprs.Filter(prs, cfg.ExcludeAuthors, cfg.SkipDrafts)
+	log.Printf("check ok: %d fetched, %d pending", len(prs), len(pending))
 
 	a.mu.Lock()
 	plan := a.st.Update(pending, time.Now(), time.Duration(cfg.RemindInterval))
@@ -329,6 +340,7 @@ func (a *App) deliver(plan reminder.Plan, allURL string) {
 }
 
 func (a *App) send(n notify.Notification) {
+	log.Printf("notify: %q — %s", n.Title, n.Body)
 	if err := a.notifier.Notify(n); err != nil {
 		log.Printf("notify: %v", err)
 	}
