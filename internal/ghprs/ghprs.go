@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/url"
 	"os/exec"
 	"strings"
@@ -34,6 +35,7 @@ type Runner func(ctx context.Context, args ...string) ([]byte, error)
 
 // ExecGH runs the real gh binary.
 func ExecGH(ctx context.Context, args ...string) ([]byte, error) {
+	log.Printf("exec: gh %s", strings.Join(args, " "))
 	cmd := exec.CommandContext(ctx, "gh", args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
